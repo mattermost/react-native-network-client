@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import android.util.Log
 import android.webkit.CookieManager
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -16,6 +17,7 @@ import com.mattermost.networkclient.enums.SslErrors
 import com.mattermost.networkclient.helpers.CertificateChainHelper
 import com.mattermost.networkclient.helpers.DocumentHelper
 import com.mattermost.networkclient.helpers.KeyStoreHelper
+import com.mattermost.networkclient.helpers.TlsProvider
 import com.mattermost.networkclient.helpers.TrustManagerHelper
 import com.mattermost.networkclient.helpers.UploadFileRequestBody
 import com.mattermost.networkclient.interceptors.*
@@ -104,6 +106,10 @@ internal class NetworkClient(private val context: Context, private val baseUrl: 
             builder.addNetworkInterceptor(CompressedResponseSizeInterceptor(metricsEventFactory))
         }
 
+        if (BuildConfig.DEBUG) {
+            builder.addNetworkInterceptor(TlsGroupLoggingInterceptor { Log.d("NetworkClient", it) })
+        }
+
         if (baseUrl == null) {
             applyGenericClientBuilderConfiguration()
         } else {
@@ -144,6 +150,7 @@ internal class NetworkClient(private val context: Context, private val baseUrl: 
     private fun applyGenericClientBuilderConfiguration() {
         builder.followRedirects(true)
         builder.followSslRedirects(true)
+        TlsProvider.applyTo(builder)
     }
 
     private fun applyClientBuilderConfiguration(options: ReadableMap?, cookieJar: CookieJar?) {
@@ -685,8 +692,7 @@ internal class NetworkClient(private val context: Context, private val baseUrl: 
             clientCertKeyStore?.second
         )
         val trustManager = getTrustManager(TrustManagerHelper.buildTrustManager())
-        val sslContext = javax.net.ssl.SSLContext.getInstance("TLS")
-        sslContext.init(keyManagers, arrayOf(trustManager), java.security.SecureRandom())
+        val sslContext = TlsProvider.newSslContext(keyManagers, arrayOf(trustManager))
         return Pair(sslContext.socketFactory, trustManager)
     }
 
