@@ -147,6 +147,12 @@ buildscript {
 }
 ```
 
+## Post-quantum TLS on Android
+
+On Android the library bundles [Conscrypt](https://github.com/google/conscrypt) and uses it for every client it builds, including `RCTOkHttpClientFactory`. Connections offer the post-quantum hybrid key exchange `X25519MLKEM768` and fall back to `X25519` when the server doesn't support it, regardless of the device's own Conscrypt version. The provider is passed explicitly and never installed globally, so the rest of the app keeps using the platform TLS stack. If Conscrypt's native library can't load, the platform provider is used instead.
+
+To give your own OkHttp clients the same TLS setup, call `TlsProvider.applyTo(builder)` (`com.mattermost.networkclient.helpers.TlsProvider`). Debug builds log the negotiated group for each new connection under the `NetworkClient` tag.
+
 ## Troubleshooting
 
 If you hit the following iOS build error:
