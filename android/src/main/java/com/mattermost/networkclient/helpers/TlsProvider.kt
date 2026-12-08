@@ -2,10 +2,12 @@ package com.mattermost.networkclient.helpers
 
 import android.util.Log
 import okhttp3.OkHttpClient
+import java.security.KeyStore
 import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManager
+import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
 /**
@@ -27,9 +29,16 @@ object TlsProvider {
         return factory.newSslContext(keyManagers, trustManagers)
     }
 
+    /**
+     * Uses the platform's default trust manager, which honours the app's network security config.
+     * Initializing the platform factory with an explicit KeyStore would replace that config,
+     * dropping its domain rules and pins.
+     */
     @JvmStatic
     fun defaultSocketFactory(): Pair<SSLSocketFactory, X509TrustManager> {
-        val trustManager = TrustManagerHelper.buildTrustManager()
+        val trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+        trustManagerFactory.init(null as KeyStore?)
+        val trustManager = trustManagerFactory.trustManagers.filterIsInstance<X509TrustManager>().first()
         val sslContext = newSslContext(null, arrayOf(trustManager))
         return Pair(sslContext.socketFactory, trustManager)
     }
